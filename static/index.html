@@ -12,7 +12,7 @@
   <button id="pause">Pause</button><button id="reset">Reset</button>
   <select id="mass"><option value="1">Pebble</option><option value="200">Planet</option><option value="3000">Star</option></select>
   <span id="info">Connecting…</span>
-  <div>Drag to fling a new body.</div>
+  <div>Drag to fling a new body. Bodies merge when they touch.</div>
 </div>
 <canvas id="c"></canvas>
 <script>
@@ -41,13 +41,14 @@ c.onpointerup = () => {
   send({type:'add', x, y, vx:(tx - x) * 0.05, vy:(ty - y) * 0.05, mass:+$('mass').value});
   drag = null;
 };
+const radius = m => Math.max(1.2, Math.cbrt(m) / 2);   // keep in sync with radius() in sim.py
 function draw(){
   g.fillStyle = 'rgba(5,6,10,0.3)'; g.fillRect(0, 0, c.width, c.height);   // fading trails
   const cx = c.width / 2, cy = c.height / 2;
   for (let i = 0; i < bodies.length; i += 3) {
     const m = bodies[i + 2];
     g.fillStyle = m > 1000 ? '#ffd27a' : m > 50 ? '#7ab8ff' : '#dfe6ff';
-    g.beginPath(); g.arc(bodies[i] + cx, bodies[i + 1] + cy, Math.max(1.2, Math.cbrt(m) / 2), 0, 7); g.fill();
+    g.beginPath(); g.arc(bodies[i] + cx, bodies[i + 1] + cy, radius(m), 0, 7); g.fill();
   }
   if (drag) {
     g.strokeStyle = '#8f8'; g.beginPath();
