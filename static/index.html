@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity Sandbox</title>
+<style>
+  body { margin:0; overflow:hidden; background:#05060a; color:#cdd; font:14px system-ui }
+  canvas { display:block; touch-action:none; cursor:crosshair }
+  #hud { position:fixed; top:10px; left:10px; right:10px }
+  button, select { font:inherit; margin-right:6px }
+</style>
+<div id="hud">
+  <button id="pause">Pause</button><button id="reset">Reset</button>
+  <select id="mass"><option value="1">Pebble</option><option value="200">Planet</option><option value="3000">Star</option></select>
+  <span id="info">Connecting…</span>
+  <div>Drag to fling a new body.</div>
+</div>
+<canvas id="c"></canvas>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d'), $ = id => document.getElementById(id);
+function resize(){ c.width = innerWidth; c.height = innerHeight; }
+addEventListener('resize', resize); resize();
+let bodies = new Float32Array(0), drag = null;
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+ws.binaryType = 'arraybuffer';
+ws.onmessage = e => { bodies = new Float32Array(e.data); $('info').textContent = `${bodies.length / 3} bodies`; };
+ws.onclose = () => $('info').textContent = 'Disconnected. Reload the page.';
+const send = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
+$('pause').onclick = () => {
+  if (ws.readyState !== 1) return;
+  send({type:'pause'});
+  $('pause').textContent = $('pause').textContent === 'Pause' ? 'Resume' : 'Pause';
+};
+$('reset').onclick = () => send({type:'reset'});
+const world = e => [e.clientX - c.width / 2, e.clientY - c.height / 2];
+c.onpointerdown = e => { c.setPointerCapture(e.pointerId); drag = {from: world(e), to: world(e)}; };
+c.onpointermove = e => { if (drag) drag.to = world(e); };
+c.onpointercancel = () => drag = null;
+c.onpointerup = () => {
+  if (!drag) return;
+  const [x, y] = drag.from, [tx, ty] = drag.to;
+  send({type:'add', x, y, vx:(tx - x) * 0.05, vy:(ty - y) * 0.05, mass:+$('mass').value});
+  drag = null;
+};
+function draw(){
+  g.fillStyle = 'rgba(5,6,10,0.3)'; g.fillRect(0, 0, c.width, c.height);   // fading trails
+  const cx = c.width / 2, cy = c.height / 2;
+  for (let i = 0; i < bodies.length; i += 3) {
+    const m = bodies[i + 2];
+    g.fillStyle = m > 1000 ? '#ffd27a' : m > 50 ? '#7ab8ff' : '#dfe6ff';
+    g.beginPath(); g.arc(bodies[i] + cx, bodies[i + 1] + cy, Math.max(1.2, Math.cbrt(m) / 2), 0, 7); g.fill();
+  }
+  if (drag) {
+    g.strokeStyle = '#8f8'; g.beginPath();
+    g.moveTo(drag.from[0] + cx, drag.from[1] + cy); g.lineTo(drag.to[0] + cx, drag.to[1] + cy); g.stroke();
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
